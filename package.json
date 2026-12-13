@@ -1,0 +1,31 @@
+{
+  "name": "geosocia",
+  "private": true,
+  "version": "1.4.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "build:board": "tsc --noEmit && vite build --config vite.board.config.ts",
+    "preview": "vite preview --host 0.0.0.0",
+    "release": "npm run build && npm run build:board && node scripts/build-site.mjs",
+    "site": "node scripts/build-site.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
+    "@supabase/supabase-js": "^2.119.2",
+    "@wllama/wllama": "^2.3.7",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.4.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

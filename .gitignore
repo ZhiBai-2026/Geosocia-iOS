@@ -1,0 +1,32 @@
+# 依赖与构建产物
+node_modules
+dist
+board-dist
+site
+build
+
+# 环境与密钥
+.env
+.env.local
+
+# Android
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+*.apk
+
+# iOS
+ios/App/build
+ios/App/App/public
+ios/App/Pods
+*.ipa
+
+# 本地数据与安装包
+*.zip
+geosocia-backup-*.json
+downloads/*.mp4
+
+# 系统
+.DS_Store
+Thumbs.db

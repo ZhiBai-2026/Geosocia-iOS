@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Geosocia · 黑白之间，纯粹聊天</title>
+<meta name="description" content="Geosocia 是一款极简即时通讯应用，网页与 Android 客户端互通。1.3.0 新增本地 AI，可下载轻量模型后在手机本地离线对话。" />
+<meta name="theme-color" content="#f7f6f3" />
+<style>
+  :root {
+    --ink: #0b0b0c;
+    --ink-soft: #2c2c2e;
+    --muted: #8a8a8e;
+    --muted-2: #b4b4b8;
+    --line: #e6e4de;
+    --soft: #f1efea;
+    --bg: #f7f6f3;
+    --white: #fff;
+    --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro SC", "PingFang SC",
+      "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --r: 22px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.6;
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { width: min(1080px, 100% - 44px); margin: 0 auto; }
+  .mono { font-family: var(--mono); }
+
+  /* nav */
+  .nav {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(14px);
+    background: rgba(247, 246, 243, .82);
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-in { display: flex; align-items: center; gap: 18px; height: 62px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.02em; }
+  .brand svg { width: 26px; height: 26px; }
+  .nav-links { margin-left: auto; display: flex; gap: 20px; font-size: 13px; color: var(--muted); }
+  .nav-links a:hover { color: var(--ink); }
+  .nav-cta {
+    font-size: 13px; padding: 8px 16px; border-radius: 999px;
+    background: var(--ink); color: var(--white);
+  }
+  @media (max-width: 720px) { .nav-links { display: none; } }
+
+  /* hero */
+  .hero { padding: 84px 0 56px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .12em;
+    color: var(--muted); border: 1px solid var(--line); border-radius: 999px;
+    padding: 5px 12px; background: var(--white);
+  }
+  .eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); display: block; }
+  h1 {
+    margin: 22px 0 0;
+    font-size: clamp(38px, 7vw, 74px);
+    line-height: 1.04;
+    letter-spacing: -.045em;
+    font-weight: 800;
+  }
+  h1 em { font-style: normal; color: var(--muted-2); }
+  .lede { margin: 20px 0 0; font-size: clamp(15px, 2.2vw, 18px); color: var(--muted); max-width: 560px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 13px 22px; border-radius: 999px; font-size: 14px; font-weight: 600;
+    border: 1px solid var(--ink); background: var(--ink); color: var(--white);
+    transition: transform .16s ease, opacity .16s ease;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover { border-color: var(--ink); }
+  .meta { margin-top: 18px; font-family: var(--mono); font-size: 11.5px; color: var(--muted-2); letter-spacing: .04em; }
+
+  /* preview */
+  .preview {
+    margin-top: 46px; border: 1px solid var(--line); border-radius: 26px;
+    background: linear-gradient(180deg, #fff, #faf9f7);
+    padding: 26px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+  }
+  .cell { border-radius: 16px; background: var(--white); border: 1px solid var(--line); padding: 18px; }
+  .cell b { display: block; font-size: 22px; letter-spacing: -.03em; }
+  .cell span { font-size: 12px; color: var(--muted); }
+  @media (max-width: 720px) { .preview { grid-template-columns: 1fr; } }
+
+  /* sections */
+  section { padding: 62px 0; border-top: 1px solid var(--line); }
+  .s-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 30px; }
+  .s-head h2 { margin: 0; font-size: clamp(24px, 3.4vw, 34px); letter-spacing: -.035em; font-weight: 750; }
+  .s-head span { font-family: var(--mono); font-size: 11px; color: var(--muted-2); letter-spacing: .14em; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    border: 1px solid var(--line); border-radius: var(--r); background: var(--white);
+    padding: 24px;
+  }
+  .card h3 { margin: 14px 0 6px; font-size: 17px; letter-spacing: -.02em; }
+  .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+  .ico {
+    width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--ink); color: var(--white);
+  }
+
+  .ai { display: grid; grid-template-columns: 1.05fr .95fr; gap: 36px; align-items: center; }
+  @media (max-width: 820px) { .ai { grid-template-columns: 1fr; gap: 24px; } }
+  .ai h2 { font-size: clamp(26px, 4vw, 40px); letter-spacing: -.04em; margin: 0 0 14px; }
+  .ai p { color: var(--muted); font-size: 14.5px; margin: 0 0 18px; }
+  .ai-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .ai-list li { display: flex; gap: 10px; font-size: 13.5px; }
+  .ai-list i {
+    flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%;
+    border: 1px solid var(--ink); display: grid; place-items: center; margin-top: 2px;
+  }
+  .ai-panel { border: 1px solid var(--line); border-radius: var(--r); background: var(--white); padding: 22px; }
+  .ai-row { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .ai-row:last-child { border-bottom: 0; }
+  .ai-row span { color: var(--muted); }
+  .ai-row b { font-family: var(--mono); font-size: 12.5px; }
+
+  /* changelog */
+  .log { display: grid; gap: 0; }
+  .log-item { display: grid; grid-template-columns: 132px 1fr; gap: 22px; padding: 22px 0; border-top: 1px solid var(--line); }
+  .log-item:first-child { border-top: 0; padding-top: 0; }
+  .log-ver { font-family: var(--mono); font-size: 13px; }
+  .log-ver small { display: block; color: var(--muted-2); font-size: 11px; margin-top: 2px; }
+  .log-body h4 { margin: 0 0 8px; font-size: 15px; }
+  .log-body ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; display: grid; gap: 5px; }
+  @media (max-width: 620px) {
+    .log-item { grid-template-columns: 1fr; gap: 8px; }
+  }
+
+  /* download */
+  .download {
+    border: 1px solid var(--ink); border-radius: 30px; background: var(--ink); color: var(--white);
+    padding: 46px 34px; text-align: center; margin-bottom: 64px;
+  }
+  .download h2 { margin: 0 0 10px; font-size: clamp(26px, 4vw, 38px); letter-spacing: -.04em; }
+  .download p { margin: 0 auto 26px; max-width: 460px; color: rgba(255,255,255,.62); font-size: 14px; }
+  .btn.light { background: var(--white); color: var(--ink); border-color: var(--white); }
+  .btn.dark-ghost { background: transparent; color: var(--white); border-color: rgba(255,255,255,.28); }
+  .dl-meta { margin-top: 16px; font-family: var(--mono); font-size: 11.5px; color: rgba(255,255,255,.45); letter-spacing: .04em; }
+
+  footer { border-top: 1px solid var(--line); padding: 30px 0 calc(38px + env(safe-area-inset-bottom)); }
+  .foot { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--muted); }
+  .foot-links { display: flex; gap: 18px; }
+  .foot-links a:hover { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <rect x="2.5" y="2.5" width="19" height="19" rx="5.6" fill="#0b0b0c" stroke="none"/>
+        <path d="M7.4 7.9h9.2v6.4H10l-2.6 2.4v-2.4z" stroke="#fff"/>
+      </svg>
+      <span>Geosocia</span>
+    </a>
+    <div class="nav-links">
+      <a href="#features">功能</a>
+      <a href="#local-ai">本地 AI</a>
+      <a href="#changelog">更新日志</a>
+      <a href="#download">下载</a>
+    </div>
+    <a class="nav-cta" href="/app/" id="navOpenWeb">打开网页版</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <span class="eyebrow"><i></i><span id="eyebrowVersion">v1.3.0 · 网页与客户端互通</span></span>
+    <h1>黑白之间，<br /><em>纯粹聊天。</em></h1>
+    <p class="lede">
+      极简即时通讯。没有广告、没有推荐流，只有对话本身。网页端与 Android 客户端共用同一份数据，
+      打开即用，随时接着聊。
+    </p>
+    <div class="actions">
+      <a class="btn" href="/app/" id="heroOpenWeb">打开网页版</a>
+      <a class="btn ghost" href="#download" id="heroDownload">下载 Android 客户端</a>
+    </div>
+    <p class="meta" id="heroMeta">网页版 v1.3.0 · Android 客户端 v1.3.0</p>
+
+    <div class="preview">
+      <div class="cell"><b>4</b><span>消息能力：文字 / 图片 / 语音 / 群聊</span></div>
+      <div class="cell"><b>3<span style="font-size:13px"> 分钟</span></b><span>发出后仍可撤回</span></div>
+      <div class="cell"><b>338<span style="font-size:13px"> MB</span></b><span>本地 AI 轻量模型，可离线</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="s-head"><h2>该有的都有</h2><span>FEATURES</span></div>
+    <div class="grid">
+      <div class="card">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6.2L6 20v-4h-.5A2.5 2.5 0 0 1 3 13.5z"/></svg>
+        </div>
+        <h3>即时聊天</h3>
+        <p>消息即时送达，会话列表与未读数一眼看清，不做任何多余打扰。</p>
+      </div>
+      <div class="card">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></svg>
+        </div>
+        <h3>语音消息</h3>
+        <p>按住说话，松手即发，最长 60 秒。不方便打字的时候依然能把话说清。</p>
+      </div>
+      <div class="card">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17" cy="9.5" r="2.6"/><path d="M15.5 19c0-2.2 1.4-3.6 3.4-3.6 1.3 0 2.4.6 3.1 1.7"/></svg>
+        </div>
+        <h3>创建群聊</h3>
+        <p>拉上好友随时开聊，支持全体禁言与管理员管理，官方交流群自动加入。</p>
+      </div>
+      <div class="card">
+        <div class="ico">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M3.5 4.5v4h4"/><path d="M12 8.5V12l2.6 1.6"/></svg>
+        </div>
+        <h3>三分钟撤回</h3>
+        <p>发错了也能收回。撤回窗口由服务端判定，手机时间不准也不会误判。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="local-ai">
+  <div class="wrap ai">
+    <div>
+      <div class="s-head" style="margin-bottom:18px"><h2>本地 AI</h2><span>NEW IN 1.3.0</span></div>
+      <p>
+        在「我的 - 本地 AI」里下载一个轻量模型，之后断网也能对话。推理全部在手机上完成，
+        聊天内容不会上传到任何服务器。
+      </p>
+      <ul class="ai-list">
+        <li><i>✓</i><span>内置 Qwen2.5 0.5B 轻量量化模型，约 338MB</span></li>
+        <li><i>✓</i><span>下载后离线可用，飞行模式下也能聊</span></li>
+        <li><i>✓</i><span>对话记录只保存在本机，随时可清空</span></li>
+      </ul>
+    </div>
+    <div class="ai-panel">
+      <div class="ai-row"><span>运行方式</span><b>设备本地 · llama.cpp</b></div>
+      <div class="ai-row"><span>模型体积</span><b>338 MB</b></div>
+      <div class="ai-row"><span>上下文长度</span><b>2048 tokens</b></div>
+      <div class="ai-row"><span>网络请求</span><b>0</b></div>
+      <div class="ai-row"><span>数据去向</span><b>仅本机</b></div>
+    </div>
+  </div>
+</section>
+
+<section id="changelog">
+  <div class="wrap">
+    <div class="s-head"><h2>更新日志</h2><span>CHANGELOG</span></div>
+    <div class="log" id="changelogList">
+      <div class="log-item">
+        <div class="log-ver">v1.3.0</div>
+        <div class="log-body"><h4>本地 AI 与撤回修复</h4>
+          <ul><li>新增「我的 - 本地 AI」，可下载轻量模型并离线对话</li><li>修复三分钟撤回偶发失效</li></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="download" id="download">
+    <h2>下载 Android 客户端</h2>
+    <p>与网页端数据互通。安装包约 <span id="apkSizeText">18.5 MB</span>，首次安装需允许「安装未知来源应用」。</p>
+    <div class="actions" style="justify-content:center">
+      <a class="btn light" id="apkBtn" href="/Geosocia-v1.3.0.apk">下载 APK</a>
+      <a class="btn dark-ghost" href="/app/">直接使用网页版</a>
+    </div>
+    <p class="dl-meta" id="dlMeta">Android 客户端 v1.3.0 · armeabi-v7a / arm64-v8a</p>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap foot">
+    <span>© <span id="year"></span> Geosocia · 由知白 Knowwhite 制作</span>
+    <span class="foot-links">
+      <a href="/app/">网页版</a>
+      <a href="#changelog">更新日志</a>
+      <a href="/Geosocia-v1.3.0.apk">APK</a>
+    </span>
+  </div>
+</footer>
+
+<script>
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  // 版本信息由 version.json 驱动：发新版时只需更新该文件
+  fetch('./version.json?t=' + Date.now(), { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (!data) return;
+      const web = data.web || {};
+      const apk = data.apk || {};
+      if (web.version) {
+        document.getElementById('eyebrowVersion').textContent =
+          'v' + web.version + ' · 网页与客户端互通';
+        document.getElementById('heroMeta').textContent =
+          '网页版 v' + web.version + ' · Android 客户端 v' + (apk.version || web.version);
+      }
+      if (apk.url) {
+        document.getElementById('apkBtn').href = apk.url;
+        document.getElementById('heroDownload').href = apk.url;
+      }
+      if (apk.sizeText) document.getElementById('apkSizeText').textContent = apk.sizeText;
+      if (apk.version) {
+        document.getElementById('dlMeta').textContent =
+          'Android 客户端 v' + apk.version + ' · armeabi-v7a / arm64-v8a';
+      }
+      if (Array.isArray(data.changelog) && data.changelog.length) {
+        document.getElementById('changelogList').innerHTML = data.changelog
+          .map(
+            (item) =>
+              '<div class="log-item"><div class="log-ver">v' +
+              item.version +
+              (item.date ? '<small>' + item.date + '</small>' : '') +
+              '</div><div class="log-body"><h4>' +
+              (item.title || '') +
+              '</h4><ul>' +
+              (item.items || []).map((t) => '<li>' + t + '</li>').join('') +
+              '</ul></div></div>',
+          )
+          .join('');
+      }
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>
