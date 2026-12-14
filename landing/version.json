@@ -3,10 +3,10 @@
     "version": "1.4.1"
   },
   "apk": {
-    "version": "1.4.0",
-    "url": "/Geosocia-v1.4.0.apk",
+    "version": "1.4.1",
+    "url": "/Geosocia-v1.4.1.apk",
     "sizeText": "4.8 MB",
-    "sizeBytes": 5081907
+    "sizeBytes": 5084321
   },
   "changelog": [
     {
@@ -85,5 +85,5 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-14T07:05:21.944Z"
+  "generatedAt": "2026-12-14T07:45:09.248Z"
 }
