@@ -44,10 +44,18 @@ interface AppContextValue {
   setGroupAvatar: (chatId: string, avatar: string) => Promise<void>
   send: (
     chatId: string,
-    payload: { kind: MessageKind; text?: string; image?: string; audio?: string; duration?: number },
+    payload: {
+      kind: MessageKind
+      text?: string
+      image?: string
+      audio?: string
+      duration?: number
+      replyToId?: string
+      mentions?: string[]
+    },
   ) => Promise<void>
   recall: (messageId: string) => Promise<void>
-  saveProfile: (name: string, bio: string) => Promise<void>
+  saveProfile: (name: string, bio: string, avatar?: string) => Promise<void>
   markRead: (chatId: string) => Promise<void>
   setChatMuted: (chatId: string, targetId: string, muted: boolean) => Promise<void>
   setAllMuted: (chatId: string, allMuted: boolean) => Promise<void>
@@ -252,7 +260,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const send = useCallback(
     async (
       chatId: string,
-      payload: { kind: MessageKind; text?: string; image?: string; audio?: string; duration?: number },
+      payload: {
+        kind: MessageKind
+        text?: string
+        image?: string
+        audio?: string
+        duration?: number
+        replyToId?: string
+        mentions?: string[]
+      },
     ) => {
       if (!me) return
       if (isBanned(me)) {
@@ -319,9 +335,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const saveProfile = useCallback(
-    async (name: string, bio: string) => {
+    async (name: string, bio: string, avatar?: string) => {
       if (!me) return
-      setDb(await backend.updateProfile(me.id, { name, bio }))
+      setDb(await backend.updateProfile(me.id, { name, bio, avatar }))
     },
     [me],
   )

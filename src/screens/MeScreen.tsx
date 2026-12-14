@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useApp } from '../state'
 import { getBlockedUsers, isBanned, type User } from '../db'
 import { Avatar, ConfirmDialog, Modal, Sheet } from '../components/ui'
@@ -12,7 +12,7 @@ import {
   IconSpark,
   IconUsers,
 } from '../icons'
-import { copyText, formatJoinDate } from '../utils'
+import { copyText, formatJoinDate, compressImage } from '../utils'
 import { notify } from '../toast'
 import { banRemainingText } from '../moderation'
 import { LEGAL_VERSION, STUDIO } from '../legal'
@@ -80,7 +80,7 @@ export function MeScreen({
 
         <div className="profile">
           <div className="profile-top">
-            <Avatar name={me.name} size={66} variant="dark" />
+            <Avatar name={me.name} src={me.avatar} size={66} variant="dark" />
             <div className="profile-main">
               <div className="profile-name">
                 <span>{me.name}</span>
@@ -204,6 +204,7 @@ export function MeScreen({
         <EditProfileDialog
           initialName={me.name}
           initialBio={me.bio}
+          initialAvatar={me.avatar}
           onClose={() => setEditOpen(false)}
           onSave={saveProfile}
         />
@@ -259,7 +260,7 @@ export function MeScreen({
           <div className="member-list">
             {blocked.map((user) => (
               <div key={user.id} className="member-row">
-                <Avatar name={user.name} size={40} />
+                <Avatar name={user.name} src={user.avatar} size={40} />
                 <div className="member-info">
                   <div className="member-name">{user.name}</div>
                   <div className="member-sub">用户码 {user.code}</div>
@@ -298,25 +299,47 @@ export function MeScreen({
 function EditProfileDialog({
   initialName,
   initialBio,
+  initialAvatar,
   onClose,
   onSave,
 }: {
   initialName: string
   initialBio: string
+  initialAvatar?: string
   onClose: () => void
-  onSave: (name: string, bio: string) => Promise<void>
+  onSave: (name: string, bio: string, avatar?: string) => Promise<void>
 }) {
   const [name, setName] = useState(initialName)
   const [bio, setBio] = useState(initialBio)
+  const [avatar, setAvatar] = useState<string | undefined>(initialAvatar)
+  const [avatarChanged, setAvatarChanged] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  async function pickAvatar(file: File | undefined) {
+    if (!file) return
+    setUploading(true)
+    setError('')
+    try {
+      const data = await compressImage(file)
+      setAvatar(data)
+      setAvatarChanged(true)
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
 
   async function save() {
     if (saving) return
     setError('')
     setSaving(true)
     try {
-      await onSave(name, bio)
+      await onSave(name, bio, avatarChanged ? avatar ?? '' : undefined)
       notify('资料已更新')
       onClose()
     } catch (err) {
@@ -330,20 +353,52 @@ function EditProfileDialog({
     <Modal
       open
       title="编辑资料"
-      description="名称与简介会展示给你的好友。"
+      description="头像、名称与简介会展示给你的好友。"
       onClose={onClose}
       actions={
         <>
           <button type="button" className="btn ghost" onClick={onClose}>
             取消
           </button>
-          <button type="button" className="btn" onClick={save} disabled={saving}>
+          <button type="button" className="btn" onClick={save} disabled={saving || uploading}>
             {saving ? '保存中…' : '保存'}
           </button>
         </>
       }
     >
       <div className="edit-form">
+        <div className="edit-avatar-row">
+          <Avatar name={name || '我'} src={avatar} size={64} variant="dark" />
+          <div className="edit-avatar-actions">
+            <button
+              type="button"
+              className="btn btn-sm ghost"
+              disabled={uploading}
+              onClick={() => fileRef.current?.click()}
+            >
+              {uploading ? '处理中…' : '更换头像'}
+            </button>
+            {avatar && (
+              <button
+                type="button"
+                className="btn btn-sm ghost"
+                onClick={() => {
+                  setAvatar(undefined)
+                  setAvatarChanged(true)
+                }}
+              >
+                恢复默认
+              </button>
+            )}
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => void pickAvatar(e.target.files?.[0])}
+          />
+        </div>
         <div className="form-field">
           <label htmlFor="edit-name">
             <span>名称</span>

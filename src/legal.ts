@@ -3,8 +3,8 @@
  * 版本 v1.4.0，由知白 Knowwhite 制作。
  */
 
-export const LEGAL_VERSION = '1.4.0'
-export const LEGAL_DATE = '2026-12-13'
+export const LEGAL_VERSION = '1.4.1'
+export const LEGAL_DATE = '2026-12-14'
 export const STUDIO = '由知白 Knowwhite 制作'
 
 const CONSENT_KEY = 'geosocia.legal.consent.v1'

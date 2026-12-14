@@ -7,10 +7,11 @@ import {
   getDirectPartner,
   getLastMessage,
   getMyChats,
+  getUnreadMentions,
   type Chat,
   type Message,
 } from '../db'
-import { Avatar, GroupAvatar, Sheet } from '../components/ui'
+import { Avatar, GroupAvatar, Modal, Sheet } from '../components/ui'
 import { notify } from '../toast'
 import { IconChat, IconGroupPlus, IconPlus, IconSearch, IconUserPlus } from '../icons'
 import { cx, formatListTime } from '../utils'
@@ -29,11 +30,24 @@ export function ChatsScreen({
   const [groupName, setGroupName] = useState('')
   const [selected, setSelected] = useState<string[]>([])
   const [creating, setCreating] = useState(false)
+  const [dismissedMentions, setDismissedMentions] = useState<string[]>([])
 
   if (!me) return null
 
   const chats = getMyChats(db, me.id)
   const onlyOfficial = chats.length <= 1
+  const mentionNotices = getUnreadMentions(db, me.id)
+  const activeMention = mentionNotices.find(
+    (item) => !dismissedMentions.includes(item.message.id),
+  )
+  const activeSender = activeMention
+    ? db.users.find((u) => u.id === activeMention.message.senderId)
+    : undefined
+
+  function dismissMention() {
+    if (!activeMention) return
+    setDismissedMentions((prev) => [...prev, activeMention.message.id])
+  }
 
   const keyword = query.trim().toLowerCase()
   const filteredFriends = friends.filter((f) => {
@@ -103,7 +117,12 @@ export function ChatsScreen({
       <div className="scroll">
         <div className="list">
           {chats.map((chat) => (
-            <ChatRow key={chat.id} chat={chat} onOpen={() => onOpenChat(chat.id)} />
+            <ChatRow
+              key={chat.id}
+              chat={chat}
+              hasMention={mentionNotices.some((item) => item.chat.id === chat.id)}
+              onOpen={() => onOpenChat(chat.id)}
+            />
           ))}
         </div>
 
@@ -181,7 +200,7 @@ export function ChatsScreen({
                 className="picker-row"
                 onClick={() => void openChatWithFriend(friend.id)}
               >
-                <Avatar name={friend.name} size={42} />
+                <Avatar name={friend.name} src={friend.avatar} size={42} />
                 <div className="friend-info">
                   <div className="friend-name">
                     {friend.name}
@@ -227,7 +246,7 @@ export function ChatsScreen({
                 className={cx('picker-row', checked && 'selected')}
                 onClick={() => toggleSelected(friend.id)}
               >
-                <Avatar name={friend.name} size={40} />
+                <Avatar name={friend.name} src={friend.avatar} size={40} />
                 <div className="friend-info">
                   <div className="friend-name">{friend.name}</div>
                   <div className="friend-sub">用户码 {friend.code}</div>
@@ -250,11 +269,55 @@ export function ChatsScreen({
           </button>
         </div>
       </Sheet>
+
+      <Modal
+        open={Boolean(activeMention)}
+        title="有人 @ 你"
+        description={
+          activeMention
+            ? `${activeSender?.name ?? '群成员'} 在「${getChatTitle(db, activeMention.chat, me.id)}」中提到了你`
+            : undefined
+        }
+        onClose={dismissMention}
+        actions={
+          <>
+            <button type="button" className="btn ghost" onClick={dismissMention}>
+              知道了
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                if (!activeMention) return
+                const chatId = activeMention.chat.id
+                dismissMention()
+                onOpenChat(chatId)
+              }}
+            >
+              查看群聊
+            </button>
+          </>
+        }
+      >
+        {activeMention && (
+          <div className="mention-pop">
+            <span>{activeMention.message.text}</span>
+          </div>
+        )}
+      </Modal>
     </section>
   )
 }
 
-function ChatRow({ chat, onOpen }: { chat: Chat; onOpen: () => void }) {
+function ChatRow({
+  chat,
+  hasMention,
+  onOpen,
+}: {
+  chat: Chat
+  hasMention: boolean
+  onOpen: () => void
+}) {
   const { db, me } = useApp()
   if (!me) return null
 
@@ -270,10 +333,11 @@ function ChatRow({ chat, onOpen }: { chat: Chat; onOpen: () => void }) {
 
   return (
     <button type="button" className="chat-row" onClick={onOpen}>
-      {isGroup ? <GroupAvatar size={50} src={chat.avatar} /> : <Avatar name={title} size={50} />}
+      {isGroup ? <GroupAvatar size={50} src={chat.avatar} /> : <Avatar name={title} src={partner?.avatar} size={50} />}
       <div className="chat-main">
         <div className="chat-top">
           <span className="chat-name">{title}</span>
+          {hasMention && <span className="tag-mention">@</span>}
           {isOfficial && <span className="tag-official">官方</span>}
           {isForced && <span className="tag-official">全员</span>}
           {!isGroup && partner?.isAdmin && <span className="tag-admin">管理员</span>}

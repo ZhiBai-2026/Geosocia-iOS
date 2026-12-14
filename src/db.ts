@@ -8,6 +8,8 @@ export interface User {
   /** 展示名称，可在「我的」中修改 */
   name: string
   bio: string
+  /** 头像：本地模式为 dataURL，云端为公开 URL */
+  avatar?: string
   isAdmin: boolean
   /** 违规次数（命中违禁词累计） */
   violationCount?: number
@@ -70,6 +72,10 @@ export interface Message {
   audio?: string
   /** 语音时长（秒） */
   duration?: number
+  /** 引用的消息 id */
+  replyToId?: string
+  /** 被 @ 的用户 id 列表；'all' 表示全体成员 */
+  mentions?: string[]
   /** 是否已撤回 */
   recalled?: boolean
   createdAt: number
@@ -412,16 +418,25 @@ export async function verifyLogin(db: DB, usernameInput: string, password: strin
 export function updateProfile(
   db: DB,
   userId: string,
-  patch: { name?: string; bio?: string },
+  patch: { name?: string; bio?: string; avatar?: string },
 ): DB {
-  const name = (patch.name ?? '').trim()
-  const bio = (patch.bio ?? '').trim()
-  if (name.length < 1) throw new Error('名称不能为空')
-  if (name.length > 20) throw new Error('名称最多 20 个字符')
-  if (bio.length > 60) throw new Error('简介最多 60 个字符')
+  const name = patch.name?.trim()
+  const bio = patch.bio?.trim()
+  if (name !== undefined) {
+    if (name.length < 1) throw new Error('名称不能为空')
+    if (name.length > 20) throw new Error('名称最多 20 个字符')
+  }
+  if (bio !== undefined && bio.length > 60) throw new Error('简介最多 60 个字符')
   return {
     ...db,
-    users: db.users.map((u) => (u.id === userId ? { ...u, name, bio } : u)),
+    users: db.users.map((u) => {
+      if (u.id !== userId) return u
+      const next = { ...u }
+      if (name !== undefined) next.name = name
+      if (bio !== undefined) next.bio = bio
+      if (patch.avatar !== undefined) next.avatar = patch.avatar || undefined
+      return next
+    }),
   }
 }
 
@@ -707,17 +722,16 @@ export function setAllMuted(db: DB, actorId: string, chatId: string, allMuted: b
   }
 }
 
-/** 修改群昵称（仅管理员） */
+/** 修改群昵称（管理员 / 群主） */
 export function renameGroupChat(
   db: DB,
   actorId: string,
   chatId: string,
   nameInput: string,
 ): DB {
-  const actor = db.users.find((u) => u.id === actorId)
-  if (!actor?.isAdmin) throw new Error('只有管理员可以修改群昵称')
   const chat = db.chats.find((c) => c.id === chatId)
   if (!chat || chat.kind !== 'group') throw new Error('该会话不支持修改群昵称')
+  if (!canManageGroup(db, chat, actorId)) throw new Error('只有管理员或群主可以修改群昵称')
   const name = nameInput.trim()
   if (name.length < 1) throw new Error('群昵称不能为空')
   if (name.length > 20) throw new Error('群昵称最多 20 个字符')
@@ -727,17 +741,16 @@ export function renameGroupChat(
   }
 }
 
-/** 设置群头像（仅管理员） */
+/** 设置群头像（管理员 / 群主） */
 export function setGroupAvatar(
   db: DB,
   actorId: string,
   chatId: string,
   avatar: string,
 ): DB {
-  const actor = db.users.find((u) => u.id === actorId)
-  if (!actor?.isAdmin) throw new Error('只有管理员可以修改群头像')
   const chat = db.chats.find((c) => c.id === chatId)
   if (!chat || chat.kind !== 'group') throw new Error('该会话不支持修改群头像')
+  if (!canManageGroup(db, chat, actorId)) throw new Error('只有管理员或群主可以修改群头像')
   return {
     ...db,
     chats: db.chats.map((c) => (c.id === chatId ? { ...c, avatar } : c)),
@@ -890,6 +903,8 @@ export function sendMessage(
     image?: string
     audio?: string
     duration?: number
+    replyToId?: string
+    mentions?: string[]
   },
 ): DB {
   const chat = db.chats.find((c) => c.id === payload.chatId)
@@ -914,6 +929,8 @@ export function sendMessage(
     image: payload.image,
     audio: payload.audio,
     duration: payload.duration,
+    replyToId: payload.replyToId,
+    mentions: payload.mentions && payload.mentions.length > 0 ? payload.mentions : undefined,
     recalled: false,
     createdAt: Date.now(),
   }
@@ -962,6 +979,25 @@ export function countUnread(db: DB, userId: string, chatId: string): number {
     if (m.chatId === chatId && m.senderId !== userId && m.createdAt > readAt) count++
   }
   return count
+}
+
+/** 未读的 @ 提醒（含 @全体成员），按时间倒序 */
+export function getUnreadMentions(
+  db: DB,
+  userId: string,
+): { message: Message; chat: Chat }[] {
+  const result: { message: Message; chat: Chat }[] = []
+  for (const chat of getMyChats(db, userId)) {
+    if (chat.kind !== 'group') continue
+    const readAt = db.reads[userId]?.[chat.id] ?? 0
+    for (const m of db.messages) {
+      if (m.chatId !== chat.id || m.recalled || m.senderId === userId) continue
+      if (m.createdAt <= readAt) continue
+      const hit = m.mentions?.includes(userId) || m.mentions?.includes('all')
+      if (hit) result.push({ message: m, chat })
+    }
+  }
+  return result.sort((a, b) => b.message.createdAt - a.message.createdAt)
 }
 
 export function getDirectPartner(chat: Chat, userId: string): string | null {

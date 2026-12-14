@@ -12,11 +12,17 @@ export interface SendMessagePayload {
   audio?: string
   /** 语音时长（秒） */
   duration?: number
+  /** 引用的消息 id */
+  replyToId?: string
+  /** 被 @ 的用户 id；'all' 表示全体成员 */
+  mentions?: string[]
 }
 
 export interface ProfilePatch {
-  name: string
-  bio: string
+  name?: string
+  bio?: string
+  /** 头像 dataURL（云端会先上传） */
+  avatar?: string
 }
 
 export interface RequestFriendResult {

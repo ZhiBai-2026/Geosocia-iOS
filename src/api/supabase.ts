@@ -12,6 +12,7 @@ interface ProfileRow {
   code: string
   name: string
   bio: string
+  avatar_url: string | null
   is_admin: boolean
   violation_count: number | null
   banned_until: string | null
@@ -44,6 +45,8 @@ interface MessageRow {
   image_url: string | null
   audio_url: string | null
   duration: number | null
+  reply_to_id: string | null
+  mentions: string[] | null
   recalled: boolean | null
   created_at: string
 }
@@ -76,6 +79,7 @@ function toUser(row: ProfileRow): User {
     code: row.code,
     name: row.name,
     bio: row.bio,
+    avatar: row.avatar_url ?? undefined,
     isAdmin: row.is_admin,
     violationCount: row.violation_count ?? 0,
     bannedUntil: row.banned_until ? Date.parse(row.banned_until) : 0,
@@ -227,6 +231,8 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         image: row.image_url ?? undefined,
         audio: row.audio_url ?? undefined,
         duration: row.duration ?? undefined,
+        replyToId: row.reply_to_id ?? undefined,
+        mentions: row.mentions ?? undefined,
         recalled: row.recalled === true,
         createdAt: Date.parse(row.created_at),
       })),
@@ -508,24 +514,30 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const name = nameInput.trim()
       if (name.length < 1) throw new Error('群昵称不能为空')
       if (name.length > 20) throw new Error('群昵称最多 20 个字符')
-      const { data: actor, error: actorError } = await client
-        .from('profiles')
-        .select('is_admin')
-        .eq('id', actorId)
-        .single()
-      if (actorError || !actor?.is_admin) throw new Error('只有管理员可以修改群昵称')
+      const [{ data: actor }, { data: chatRow, error: chatError }] = await Promise.all([
+        client.from('profiles').select('is_admin').eq('id', actorId).single(),
+        client.from('chats').select('kind, owner_id').eq('id', chatId).single(),
+      ])
+      const chat = chatRow as unknown as { kind: string; owner_id: string | null } | null
+      if (chatError || !chat || chat.kind !== 'group') throw new Error('会话不存在')
+      if (!actor?.is_admin && chat.owner_id !== actorId) {
+        throw new Error('只有管理员或群主可以修改群昵称')
+      }
       const { error } = await client.from('chats').update({ name }).eq('id', chatId)
       if (error) throw new Error(error.message)
       return loadDB()
     },
 
     async setGroupAvatar(actorId, chatId, avatar) {
-      const { data: actor, error: actorError } = await client
-        .from('profiles')
-        .select('is_admin')
-        .eq('id', actorId)
-        .single()
-      if (actorError || !actor?.is_admin) throw new Error('只有管理员可以修改群头像')
+      const [{ data: actor }, { data: chatRow, error: chatError }] = await Promise.all([
+        client.from('profiles').select('is_admin').eq('id', actorId).single(),
+        client.from('chats').select('kind, owner_id').eq('id', chatId).single(),
+      ])
+      const chat = chatRow as unknown as { kind: string; owner_id: string | null } | null
+      if (chatError || !chat || chat.kind !== 'group') throw new Error('会话不存在')
+      if (!actor?.is_admin && chat.owner_id !== actorId) {
+        throw new Error('只有管理员或群主可以修改群头像')
+      }
       const avatarUrl = await uploadImage(avatar)
       const { error } = await client.from('chats').update({ avatar_url: avatarUrl }).eq('id', chatId)
       if (error) throw new Error(error.message)
@@ -552,6 +564,8 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
           image_url: imageUrl,
           audio_url: audioUrl,
           duration: payload.kind === 'voice' ? payload.duration ?? null : null,
+          reply_to_id: payload.replyToId ?? null,
+          mentions: payload.mentions ?? [],
           recalled: false,
         })
         .select('created_at')
@@ -610,13 +624,24 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
 
     async updateProfile(userId, patch) {
-      const name = patch.name.trim()
-      const bio = patch.bio.trim()
-      if (name.length < 1) throw new Error('名称不能为空')
-      if (name.length > 20) throw new Error('名称最多 20 个字符')
-      if (bio.length > 60) throw new Error('简介最多 60 个字符')
+      const update: Record<string, string> = {}
+      if (patch.name !== undefined) {
+        const name = patch.name.trim()
+        if (name.length < 1) throw new Error('名称不能为空')
+        if (name.length > 20) throw new Error('名称最多 20 个字符')
+        update.name = name
+      }
+      if (patch.bio !== undefined) {
+        const bio = patch.bio.trim()
+        if (bio.length > 60) throw new Error('简介最多 60 个字符')
+        update.bio = bio
+      }
+      if (patch.avatar !== undefined) {
+        update.avatar_url = patch.avatar ? await uploadImage(patch.avatar) : ''
+      }
+      if (Object.keys(update).length === 0) return loadDB()
 
-      const { error } = await client.from('profiles').update({ name, bio }).eq('id', userId)
+      const { error } = await client.from('profiles').update(update).eq('id', userId)
       if (error) throw new Error(error.message)
       return loadDB()
     },

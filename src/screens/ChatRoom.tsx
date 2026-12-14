@@ -60,6 +60,12 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
   const [mutingId, setMutingId] = useState<string | null>(null)
   const [actionMsg, setActionMsg] = useState<Message | null>(null)
   const [nowTick, setNowTick] = useState(() => Date.now())
+  /** 正在发送文本，防止延迟期间重复点击导致多发 */
+  const [sending, setSending] = useState(false)
+  const sendingRef = useRef(false)
+  const [replyTarget, setReplyTarget] = useState<Message | null>(null)
+  const [mentionOpen, setMentionOpen] = useState(false)
+  const [mentionIds, setMentionIds] = useState<string[]>([])
 
   useEffect(() => {
     if (!actionMsg) return
@@ -159,25 +165,43 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
 
   async function submitText(e: FormEvent) {
     e.preventDefault()
-    if (busy || muted || blocked) return
+    if (sendingRef.current || muted || blocked) return
     const text = draft.trim()
     if (!text) return
+    sendingRef.current = true
+    setSending(true)
+    const activeMentions = mentionIds.filter((id) => {
+      if (id === 'all') return text.includes('@全体成员')
+      const target = db.users.find((u) => u.id === id)
+      return target ? text.includes(`@${target.name}`) : false
+    })
     try {
-      await send(chatId, { kind: 'text', text })
+      await send(chatId, {
+        kind: 'text',
+        text,
+        replyToId: replyTarget?.id,
+        mentions: activeMentions.length > 0 ? activeMentions : undefined,
+      })
       setDraft('')
+      setReplyTarget(null)
+      setMentionIds([])
     } catch (err) {
       // 违规内容被拦截时保留草稿，方便用户自行修改
       notify((err as Error).message)
+    } finally {
+      sendingRef.current = false
+      setSending(false)
     }
     inputRef.current?.focus()
   }
 
   async function onPickImage(file: File | undefined) {
-    if (!file || busy || muted || blocked) return
+    if (!file || busy || sendingRef.current || muted || blocked) return
     setBusy(true)
     try {
       const image = await compressImage(file)
-      await send(chatId, { kind: 'image', image })
+      await send(chatId, { kind: 'image', image, replyToId: replyTarget?.id })
+      setReplyTarget(null)
     } catch (err) {
       notify((err as Error).message)
     } finally {
@@ -226,7 +250,8 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
         setBusy(true)
         try {
           const audio = await blobToDataUrl(blob)
-          await send(chatId, { kind: 'voice', audio, duration })
+          await send(chatId, { kind: 'voice', audio, duration, replyToId: replyTarget?.id })
+          setReplyTarget(null)
         } catch (err) {
           notify((err as Error).message)
         } finally {
@@ -326,8 +351,20 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
     }
   }
 
-  function onRecall(message: Message) {
-    setActionMsg(message)
+  function onDraftChange(value: string) {
+    const prev = draft
+    setDraft(value)
+    if (isGroup && value.length > prev.length && value.endsWith('@')) setMentionOpen(true)
+  }
+
+  function pickMention(target: User | 'all') {
+    const label = target === 'all' ? '全体成员' : target.name
+    setDraft((prev) => `${prev.replace(/@$/, '')}@${label} `)
+    setMentionIds((prev) =>
+      Array.from(new Set([...prev, target === 'all' ? 'all' : target.id])),
+    )
+    setMentionOpen(false)
+    inputRef.current?.focus()
   }
 
   const subtitle = isOfficial || isForced
@@ -391,12 +428,16 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
               )}
               <MessageItem
                 message={msg}
+                quoted={
+                  msg.replyToId
+                    ? messages.find((m) => m.id === msg.replyToId)
+                    : undefined
+                }
                 isGroup={!!isGroup}
                 mine={msg.senderId === me.id}
                 muted={chat.kind === 'group' && chat.mutedIds.includes(msg.senderId)}
-                recallable={canRecall(msg, me.id)}
                 onOpenImage={setViewer}
-                onLongPress={() => onRecall(msg)}
+                onLongPress={() => setActionMsg(msg)}
               />
             </div>
           )
@@ -413,6 +454,29 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
       {blocked && (
         <div className="mute-banner">
           {blockedByMe ? '你已将对方拉黑，无法发送消息。' : '对方已将你拉黑，无法发送消息。'}
+        </div>
+      )}
+
+      {replyTarget && !recording && (
+        <div className="reply-bar">
+          <div className="reply-bar-main">
+            <b>引用 {db.users.find((u) => u.id === replyTarget.senderId)?.name ?? '消息'}</b>
+            <span>
+              {replyTarget.kind === 'image'
+                ? '[图片]'
+                : replyTarget.kind === 'voice'
+                  ? '[语音]'
+                  : replyTarget.text ?? ''}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setReplyTarget(null)}
+            aria-label="取消引用"
+          >
+            <IconClose size={16} />
+          </button>
         </div>
       )}
 
@@ -434,7 +498,7 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
             type="button"
             className="icon-btn"
             onClick={() => fileRef.current?.click()}
-            disabled={busy || muted || blocked}
+            disabled={busy || sending || muted || blocked}
             aria-label="发送图片"
           >
             <IconImage size={21} />
@@ -443,7 +507,7 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
             type="button"
             className="icon-btn"
             onClick={() => void startRecording()}
-            disabled={busy || muted || blocked}
+            disabled={busy || sending || muted || blocked}
             aria-label="发送语音"
           >
             <IconMic size={21} />
@@ -452,7 +516,7 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
             ref={inputRef}
             className="composer-input"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => onDraftChange(e.target.value)}
             disabled={muted || blocked}
             placeholder={
               blocked
@@ -463,7 +527,7 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
                   ? mutedByAdmin
                     ? '你已被禁言，暂时无法发言'
                     : '全员禁言中'
-                  : busy
+                  : busy || sending
                     ? '正在处理…'
                     : isOfficial
                       ? '发送到官方交流群'
@@ -477,7 +541,7 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
           <button
             type="submit"
             className="send-btn"
-            disabled={muted || blocked || !draft.trim()}
+            disabled={muted || blocked || sending || !draft.trim()}
             aria-label="发送消息"
           >
             <IconSend size={18} />
@@ -493,9 +557,9 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
       )}
 
       <Sheet open={membersOpen} title="群管理" onClose={() => setMembersOpen(false)}>
-        {me.isAdmin && (
+        {canManage && (
           <div className="group-edit">
-            <p className="sheet-tip">群昵称与群头像（仅管理员可修改）</p>
+            <p className="sheet-tip">群昵称与群头像（管理员 / 群主可修改）</p>
             <div className="group-name-row">
               <input
                 className="sheet-input"
@@ -614,8 +678,20 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
         <div className="action-list">
           <button
             type="button"
+            className="btn ghost"
+            disabled={!actionMsg || actionMsg.recalled}
+            onClick={() => {
+              if (actionMsg) setReplyTarget(actionMsg)
+              setActionMsg(null)
+              inputRef.current?.focus()
+            }}
+          >
+            引用这条消息
+          </button>
+          <button
+            type="button"
             className="btn danger-solid"
-            disabled={!actionMsg || RECALL_WINDOW_MS - (nowTick - actionMsg.createdAt) <= 0}
+            disabled={!actionMsg || !canRecall(actionMsg, me.id)}
             onClick={() => {
               if (actionMsg) void recall(actionMsg.id)
               setActionMsg(null)
@@ -632,12 +708,45 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
           </button>
         </div>
         <p className="sheet-tip">
-          {actionMsg && RECALL_WINDOW_MS - (nowTick - actionMsg.createdAt) > 0
+          {actionMsg && canRecall(actionMsg, me.id)
             ? `发送后 3 分钟内可撤回，剩余 ${Math.ceil(
                 (RECALL_WINDOW_MS - (nowTick - actionMsg.createdAt)) / 1000,
               )} 秒`
-            : '已超过 3 分钟，无法撤回'}
+            : '只能撤回自己 3 分钟内发送的消息'}
         </p>
+      </Sheet>
+
+      <Sheet open={mentionOpen} title="选择要 @ 的人" onClose={() => setMentionOpen(false)}>
+        {canManage && (
+          <button
+            type="button"
+            className="mention-row all"
+            onClick={() => pickMention('all')}
+          >
+            <span className="mention-badge">@</span>
+            <div className="mention-info">
+              <b>全体成员</b>
+              <em>提醒群内所有人</em>
+            </div>
+          </button>
+        )}
+        <div className="mention-list">
+          {groupMembers.map((member) => (
+            <button
+              key={member.id}
+              type="button"
+              className="mention-row"
+              onClick={() => pickMention(member)}
+            >
+              <Avatar name={member.name} src={member.avatar} size={36} />
+              <div className="mention-info">
+                <b>{member.name}</b>
+                <em>用户码 {member.code}</em>
+              </div>
+            </button>
+          ))}
+        </div>
+        <p className="sheet-tip">选择后自动插入 @昵称，可继续输入内容</p>
       </Sheet>
 
       {viewer && (
@@ -659,23 +768,24 @@ export function ChatRoom({ chatId, onBack }: { chatId: string; onBack: () => voi
 
 function MessageItem({
   message,
+  quoted,
   isGroup,
   mine,
   muted,
-  recallable,
   onOpenImage,
   onLongPress,
 }: {
   message: Message
+  quoted?: Message
   isGroup: boolean
   mine: boolean
   muted: boolean
-  recallable: boolean
   onOpenImage: (src: string) => void
   onLongPress: () => void
 }) {
   const { db } = useApp()
   const sender = db.users.find((u) => u.id === message.senderId)
+  const quotedSender = quoted ? db.users.find((u) => u.id === quoted.senderId) : undefined
   const pressTimer = useRef<number | null>(null)
 
   if (message.recalled) {
@@ -687,7 +797,6 @@ function MessageItem({
   }
 
   function startPress() {
-    if (!recallable) return
     pressTimer.current = window.setTimeout(() => {
       pressTimer.current = null
       onLongPress()
@@ -701,10 +810,25 @@ function MessageItem({
     }
   }
 
+  const quotedText = quoted
+    ? quoted.recalled
+      ? '消息已撤回'
+      : quoted.kind === 'image'
+        ? '[图片]'
+        : quoted.kind === 'voice'
+          ? '[语音]'
+          : quoted.text ?? ''
+    : '引用的消息已删除'
+
   return (
     <div className={`msg${mine ? ' mine' : ''}`}>
       {isGroup && !mine && (
-        <Avatar name={sender?.name ?? '?'} size={30} className="msg-avatar" />
+        <Avatar
+          name={sender?.name ?? '?'}
+          src={sender?.avatar}
+          size={30}
+          className="msg-avatar"
+        />
       )}
       <div
         className="msg-col"
@@ -719,6 +843,12 @@ function MessageItem({
             <span>{sender?.name ?? '未知用户'}</span>
             {sender?.isAdmin && <span className="tag-admin">管理员</span>}
             {muted && <span className="tag-muted">已禁言</span>}
+          </div>
+        )}
+        {message.replyToId && (
+          <div className="msg-quote">
+            <b>{quoted ? quotedSender?.name ?? '未知用户' : ''}</b>
+            <span>{quotedText}</span>
           </div>
         )}
         {message.kind === 'image' && message.image ? (
@@ -737,10 +867,24 @@ function MessageItem({
             mine={mine}
           />
         ) : (
-          <div className="bubble">{message.text}</div>
+          <div className="bubble">{highlightMentions(message.text ?? '')}</div>
         )}
       </div>
     </div>
+  )
+}
+
+/** 把 @昵称 渲染成高亮片段 */
+function highlightMentions(text: string) {
+  if (!text.includes('@')) return text
+  return text.split(/(@[^\s@]+)/g).map((part, index) =>
+    part.startsWith('@') ? (
+      <span key={index} className="at">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
   )
 }
 

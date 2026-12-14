@@ -160,7 +160,7 @@ export function ContactsScreen({ onOpenChat }: { onOpenChat: (chatId: string) =>
                 const busy = requestBusy === request.id
                 return (
                   <div key={request.id} className="request-row">
-                    <Avatar name={from.name} size={44} />
+                    <Avatar name={from.name} src={from.avatar} size={44} />
                     <div className="friend-info">
                       <div className="friend-name">
                         {from.name}
@@ -216,7 +216,7 @@ export function ContactsScreen({ onOpenChat }: { onOpenChat: (chatId: string) =>
                 className="friend-row"
                 onClick={() => setDetail(friend)}
               >
-                <Avatar name={friend.name} size={44} />
+                <Avatar name={friend.name} src={friend.avatar} size={44} />
                 <div className="friend-info">
                   <div className="friend-name">
                     {friend.name}
@@ -244,7 +244,7 @@ export function ContactsScreen({ onOpenChat }: { onOpenChat: (chatId: string) =>
       >
         {detail && (
           <div className="friend-detail">
-            <Avatar name={detail.name} size={76} variant="dark" />
+            <Avatar name={detail.name} src={detail.avatar} size={76} variant="dark" />
             <div className="friend-detail-name">
               <span>{detail.name}</span>
               {detail.isAdmin && <span className="tag-admin">管理员</span>}

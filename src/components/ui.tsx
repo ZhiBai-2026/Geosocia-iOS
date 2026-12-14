@@ -6,15 +6,29 @@ import { PRIVACY_POLICY, USER_AGREEMENT } from '../legal'
 
 export function Avatar({
   name,
+  src,
   size = 48,
   variant = 'light',
   className,
 }: {
   name: string
+  /** 自定义头像（图片 URL / dataURL） */
+  src?: string
   size?: number
   variant?: 'light' | 'dark'
   className?: string
 }) {
+  if (src) {
+    return (
+      <img
+        className={cx('avatar', 'avatar-img', variant === 'dark' && 'dark', className)}
+        src={src}
+        alt=""
+        style={{ width: size, height: size }}
+        aria-hidden="true"
+      />
+    )
+  }
   return (
     <div
       className={cx('avatar', variant === 'dark' && 'dark', className)}
